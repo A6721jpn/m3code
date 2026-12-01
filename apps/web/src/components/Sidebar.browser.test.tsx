@@ -269,7 +269,7 @@ it("shows the five newest settled-only project threads, with independent folder 
   expect(screen.container.querySelector('[data-sidebar-row="shelf:settled"]')).toBeNull();
   const alphaOlder = screen.getByText("alpha-history thread 5", { exact: true });
   const betaOlder = screen.getByText("beta-history thread 5", { exact: true });
-  const more = screen.getByRole("button", { name: "Show more", exact: true });
+  const more = screen.getByRole("button", { name: "Show 2 more", exact: true });
   await expect.element(more).toHaveLength(2);
   await expect.element(alphaOlder).not.toBeInTheDocument();
   await expect.element(betaOlder).not.toBeInTheDocument();

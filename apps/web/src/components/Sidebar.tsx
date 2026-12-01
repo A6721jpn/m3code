@@ -1382,7 +1382,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     departingThreadKey,
     folderGroups: boringSidebarEnabled
       ? scopedProjectGroups.length === 0
-        ? // An archived project keeps a folder for its active threads, below the rest.
+        ? // Archived projects with threads stay below the rest.
           [...scopeGroups, ...projectGroups.filter((project) => project.archived)]
         : scopedProjectGroups
       : null,
@@ -1391,9 +1391,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   });
   // One agent behind every card says nothing per row; it shows once threads use different ones.
   const cardProviderInstances = new Set(
-    [...pinnedThreads, ...activeThreads, ...visibleWorkingThreads].map(
-      (thread) => thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId,
-    ),
+    [...pinnedKeys, ...activeKeys, ...visibleWorkingThreads.map(threadShellKey)].flatMap((key) => {
+      const thread = threadByKey.get(key);
+      return thread === undefined
+        ? []
+        : [thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId];
+    }),
   );
   const showCardProviderIcons = cardProviderInstances.size > 1;
 
@@ -3709,12 +3712,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             }
                             const parent = sidebarFolderRowId(folder.group.projectKey);
                             if (
-                              folder.canShowMore ||
+                              folder.showMoreCount > 0 ||
                               folder.canShowLess ||
                               folder.loading ||
                               folder.failed
                             ) {
-                              const more = folder.failed || folder.loading || folder.canShowMore;
+                              const more =
+                                folder.failed || folder.loading || folder.showMoreCount > 0;
                               const controlClass =
                                 "flex h-8 w-full cursor-pointer items-center rounded-(--control-radius) ps-8 text-left text-sm text-sidebar-muted-foreground outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-disabled:cursor-default";
                               items.push(
@@ -3736,7 +3740,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                       : folder.loading
                                         ? gt("Loading")
                                         : more
-                                          ? gt("Show more")
+                                          ? gt(
+                                              "{count, plural, one {Show {count} more} other {Show {count} more}}",
+                                              { count: folder.showMoreCount },
+                                            )
                                           : gt("Show less")}
                                   </button>
                                   {more && folder.canShowLess ? (
@@ -3841,7 +3848,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 count={settledCount}
                                 description={
                                   settledShelfExpanded && settledCount > 0
-                                    ? "Settled by you or when idle."
+                                    ? gt("Settled by you or when idle.")
                                     : undefined
                                 }
                                 dragging={from !== null}

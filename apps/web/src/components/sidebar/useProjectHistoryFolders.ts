@@ -21,6 +21,7 @@ import { groupSidebarThreadsByProject, sidebarFolderExpansionKeys } from "../Sid
 
 const PREVIEW_COUNT = 5;
 const MORE_COUNT = 25;
+const EMPTY_THREADS: readonly EnvironmentThreadShell[] = [];
 const NO_PAGES: ReadonlyMap<EnvironmentId, number> = new Map();
 type ScopePage = { readonly scope: OlderSettledScope; readonly pages: number };
 type ShelfRequest = readonly [projectKey: string, scopePages: readonly ScopePage[]];
@@ -107,12 +108,13 @@ export function useProjectHistoryFolders(input: {
       settledBudget,
     };
   });
-  const requests: ShelfRequest[] = plans
+  const requests = plans
     .filter((plan) => plan.settledBudget > 0)
-    .map((plan) => [
+    .map((plan): ShelfRequest => [
       plan.scopeKey,
       plan.scopes.map((scope) => ({ scope, pages: plan.pages.get(scope.environmentId) ?? 0 })),
-    ]);
+    ])
+    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
   const shelves = useAtomValue(shelvesAtom(JSON.stringify(requests)));
   const mountedKey = JSON.stringify(
     requests.flatMap(([, entries]) => entries.filter(({ pages }) => pages > 0)),
@@ -165,9 +167,11 @@ export function useProjectHistoryFolders(input: {
         group,
         collapsed,
         threads: shown,
-        hiddenThreads: collapsed ? activeRows.filter((thread) => thread !== routeRow) : [],
+        hiddenThreads: collapsed
+          ? activeRows.filter((thread) => thread !== routeRow)
+          : EMPTY_THREADS,
         hiddenCount: total - shown.length,
-        canShowMore: !collapsed && total > maximum,
+        showMoreCount: collapsed ? 0 : Math.min(MORE_COUNT, Math.max(0, total - maximum)),
         canShowLess: !collapsed && maximum > PREVIEW_COUNT,
         loading: !collapsed && pending,
         failed,
@@ -185,6 +189,7 @@ export function useProjectHistoryFolders(input: {
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- grows facet-specific RPC subscriptions only when their visible prefix is incomplete
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- records the next page budget after the shelf snapshot commits
     if (nextRequests !== undefined) setRequested(nextRequests);
   }, [nextRequests]);
 
