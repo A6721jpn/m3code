@@ -65,6 +65,7 @@ it.effect.each(
       [true, "with interrupting native steering"],
       [true, "settled only"],
       [true, "with a pending runtime request"],
+      [true, "on Antigravity without a pending runtime request"],
       [false, "during continuation"],
       ["question", "during delivery"],
     ] as const
@@ -78,7 +79,8 @@ it.effect.each(
 )("delivers $label when completion wins $timing", ({ mailbox, question, timing }) =>
   Effect.gen(function* () {
     const pendingRequest = timing === "with a pending runtime request";
-    const driver = ProviderDriverKind.make(pendingRequest ? "antigravity" : "codex");
+    const antigravity = timing === "on Antigravity without a pending runtime request";
+    const driver = ProviderDriverKind.make(antigravity ? "antigravity" : "codex");
     const instanceId = ProviderInstanceId.make(driver);
     const modelSelection = { instanceId, model: "test-model" };
     const cwd = yield* checkpointWorkspace(`steering-completion-${timing.replaceAll(" ", "-")}`);
@@ -363,8 +365,14 @@ it.effect.each(
             },
           ],
         });
+      }
+      if (pendingRequest || antigravity) {
         yield* dispatchSteer;
         const projection = yield* orchestrator.getThreadProjection(threadId);
+        assert.equal(
+          projection.runtimeRequests.some((request) => request.status === "pending"),
+          pendingRequest,
+        );
         assert.equal(
           projection.runs.find((run) => run.userMessageId === messageId)?.status,
           "queued",
